@@ -18,21 +18,35 @@ class DailyWarehouseSnapshot(models.Model):
         ordering = ['snapshot_date']
 
         constraints = [
+            # Total storage locations must be greater than zero.
+            models.CheckConstraint(
+                condition=models.Q(total_locations__gt=0),
+                name='snapshot_total_must_be_positive'
+            ),
+
+            # Occupied locations cannot exceed total locations.
             models.CheckConstraint(
                 condition=models.Q(
                     occupied_locations__lte=models.F('total_locations')
                 ),
                 name='occupied_not_exceed_total'
             ),
+
+            # Free locations cannot exceed total locations.
             models.CheckConstraint(
                 condition=models.Q(
                     free_locations__lte=models.F('total_locations')
                 ),
                 name='free_not_exceed_total'
             ),
+
+            # Occupied + Free must always equal Total.
             models.CheckConstraint(
                 condition=models.Q(
-                    occupied_locations=models.F('total_locations') - models.F('free_locations')
+                    occupied_locations=(
+                        models.F('total_locations') -
+                        models.F('free_locations')
+                    )
                 ),
                 name='snapshot_capacity_must_balance'
             )

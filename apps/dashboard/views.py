@@ -1,12 +1,12 @@
 
 from datetime import timedelta
 
-from django.db.models import Count
 from django.utils import timezone
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from common.permissions import IsAdminOrAuditor
 
 from apps.warehouse.models import Location
 from apps.inventory.models import Pallet
@@ -19,7 +19,7 @@ from apps.dashboard.serializers import (
 
 class DashboardSummaryView(APIView):
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated,IsAdminOrAuditor]
 
     def get(self, request):
 
@@ -62,7 +62,7 @@ class DashboardSummaryView(APIView):
 
 class DashboardHistoryView(APIView):
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated,IsAdminOrAuditor]
 
     def get(self, request):
 

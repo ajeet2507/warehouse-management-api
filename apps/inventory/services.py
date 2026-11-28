@@ -17,7 +17,10 @@ class InventoryService:
         quantity,
         destination_code
     ):
-        # 1. Fetch and lock destination location
+        # 1. Normalize destination code
+        destination_code = destination_code.strip().upper()
+
+        # 2. Fetch and lock destination location
         try:
             location = Location.objects.select_for_update().get(
                 code=destination_code
@@ -25,13 +28,16 @@ class InventoryService:
         except Location.DoesNotExist:
             raise ValueError("Destination location does not exist.")
 
-        # 2. A1 cannot be used as a storage location
-        if location.location_type != Location.LocationType.STORAGE:
+        # 3. Explicitly protect A1 and transfer locations
+        if (
+            location.code == "A1"
+            or location.location_type != Location.LocationType.STORAGE
+        ):
             raise ValueError(
                 "Pallet cannot be loaded into transfer point A1."
             )
 
-        # 3. Check destination occupancy
+        # 4. Check destination occupancy
         if Pallet.objects.filter(
             location=location,
             is_active=True
@@ -40,7 +46,7 @@ class InventoryService:
                 "Destination location is already occupied."
             )
 
-        # 4. Create pallet using nested transaction
+        # 5. Create pallet using nested transaction
         try:
             with transaction.atomic():
                 pallet = Pallet.objects.create(

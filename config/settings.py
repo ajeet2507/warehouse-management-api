@@ -14,21 +14,48 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # --------------------------------------------------
 # SECURITY CONFIGURATION
 # --------------------------------------------------
+DEBUG = os.environ.get(
+    'DJANGO_DEBUG', 'True'
+).lower() == 'true'
 
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
 
 if not SECRET_KEY:
-    if os.environ.get('DJANGO_DEBUG', 'True').lower() != 'true':
+    if not DEBUG:
         raise ValueError(
             'DJANGO_SECRET_KEY environment variable is required in production.'
         )
 
-    SECRET_KEY = 'django-insecure-local-development-only-key-change-before-deployment'
+    SECRET_KEY = 'django-insecure-local-development-only-key'
 
-DEBUG = os.environ.get(
-    'DJANGO_DEBUG',
-    'True'
-).lower() == 'true'
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        'DJANGO_ALLOWED_HOSTS',
+        'localhost,127.0.0.1'
+    ).split(',')
+    if host.strip()
+]
+
+# HTTPS security settings
+SECURE_SSL_REDIRECT = (
+    os.environ.get('SECURE_SSL_REDIRECT', 'False').lower() == 'true'
+)
+
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+
+SECURE_HSTS_SECONDS = (
+    int(os.environ.get('SECURE_HSTS_SECONDS', '0'))
+    if not DEBUG else 0
+)
+
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
+SECURE_HSTS_PRELOAD = not DEBUG
+
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -56,6 +83,7 @@ INSTALLED_APPS = [
     # Third-party apps
     'rest_framework',
     'corsheaders',
+    'rest_framework_simplejwt.token_blacklist',
 
     # Warehouse Management apps
     'apps.accounts.apps.AccountsConfig',
@@ -185,10 +213,19 @@ REST_FRAMEWORK = {
 from datetime import timedelta
 
 SIMPLE_JWT = {
+    # Access token validity
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=5),
+
+    # Refresh token validity
     'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+
+    # Generate a new refresh token on every refresh
     'ROTATE_REFRESH_TOKENS': True,
-    'BLACKLIST_AFTER_ROTATION': False,
+
+    # Invalidate the old refresh token after rotation
+    'BLACKLIST_AFTER_ROTATION': True,
+
+    # JWT authentication header
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
 

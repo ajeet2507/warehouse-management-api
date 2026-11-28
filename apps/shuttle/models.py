@@ -1,4 +1,6 @@
+
 from django.db import models
+from django.db.models import Q
 
 
 class Shuttle(models.Model):
@@ -21,19 +23,34 @@ class Shuttle(models.Model):
         default=Status.IDLE
     )
 
-    battery_level = models.PositiveSmallIntegerField(default=100)
+    battery_level = models.PositiveSmallIntegerField(
+        default=100
+    )
 
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(battery_level__lte=100),
+                condition=Q(battery_level__lte=100),
                 name='shuttle_battery_max_100'
             ),
+
             models.CheckConstraint(
-                condition=models.Q(id=1),
+                condition=Q(id=1),
                 name='only_one_shuttle_allowed'
+            ),
+
+            models.CheckConstraint(
+                condition=Q(
+                    status__in=[
+                        'IDLE',
+                        'BUSY',
+                        'MAINTENANCE',
+                        'OFFLINE'
+                    ]
+                ),
+                name='valid_shuttle_status'
             )
         ]
 

@@ -1,11 +1,9 @@
-from django.test import TestCase
 
-
-from django.urls import reverse
 from rest_framework.test import APITestCase
 from rest_framework import status
 
 from apps.accounts.models import User
+from rest_framework_simplejwt.tokens import RefreshToken
 
 
 class AuthenticationTests(APITestCase):
@@ -62,3 +60,54 @@ class AuthenticationTests(APITestCase):
             status.HTTP_403_FORBIDDEN
         )
 
+    def test_refresh_token_rotation_blacklists_old_token(self):
+        refresh = RefreshToken.for_user(self.admin)
+        old_refresh_token = str(refresh)
+
+        response = self.client.post(
+            "/api/v1/auth/refresh/",
+            {"refresh": old_refresh_token},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        new_refresh_token = response.data["refresh"]
+        self.assertNotEqual(new_refresh_token, old_refresh_token)
+
+        # Old refresh token must be rejected
+        old_response = self.client.post(
+            "/api/v1/auth/refresh/",
+            {"refresh": old_refresh_token},
+            format="json"
+        )
+
+        self.assertEqual(
+            old_response.status_code,
+            status.HTTP_401_UNAUTHORIZED
+        )
+
+    def test_new_refresh_token_can_be_used(self):
+        refresh = RefreshToken.for_user(self.admin)
+
+        response = self.client.post(
+            "/api/v1/auth/refresh/",
+            {"refresh": str(refresh)},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        new_refresh_token = response.data["refresh"]
+
+        # New refresh token should work
+        second_response = self.client.post(
+            "/api/v1/auth/refresh/",
+            {"refresh": new_refresh_token},
+            format="json"
+        )
+
+        self.assertEqual(
+            second_response.status_code,
+            status.HTTP_200_OK
+        )
