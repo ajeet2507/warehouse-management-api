@@ -1,7 +1,7 @@
 
 from django.db import models
 from apps.warehouse.models import Location
-
+from django.conf import settings
 
 class Pallet(models.Model):
 
@@ -64,3 +64,47 @@ class Pallet(models.Model):
 
     def __str__(self):
         return self.pallet_number
+
+class InventoryTransaction(models.Model):
+
+    class TransactionType(models.TextChoices):
+        LOAD = "LOAD", "Load"
+        UNLOAD = "UNLOAD", "Unload"
+
+    pallet = models.ForeignKey(
+        Pallet,
+        on_delete=models.PROTECT,
+        related_name="transactions"
+    )
+
+    transaction_type = models.CharField(
+        max_length=10,
+        choices=TransactionType.choices
+    )
+
+    source_location = models.CharField(
+        max_length=10,
+        null=True,
+        blank=True
+    )
+
+    destination_location = models.CharField(
+        max_length=10
+    )
+
+    performed_by = models.ForeignKey(
+    settings.AUTH_USER_MODEL,
+    on_delete=models.PROTECT,
+    related_name="inventory_transactions"
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return (
+            f"{self.transaction_type} - "
+            f"{self.pallet.pallet_number}"
+        )
