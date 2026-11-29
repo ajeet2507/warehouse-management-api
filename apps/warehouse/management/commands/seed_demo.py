@@ -113,21 +113,27 @@ class Command(BaseCommand):
             )
         )
 
-        # 3. Create default shuttle
-        existing_shuttle = Shuttle.objects.first()
+        # 3. Create default shuttle only if none exists
+        existing_shuttle = Shuttle.objects.order_by('pk').first()
 
         if existing_shuttle is None:
             Shuttle.objects.create(
+                pk=1,
                 shuttle_id='SHUTTLE-001',
                 status=Shuttle.Status.IDLE,
                 battery_level=100,
             )
 
-        self.stdout.write(
-            self.style.SUCCESS(
-                'Default shuttle created/verified.'
+            self.stdout.write(
+                self.style.SUCCESS('Default shuttle created.')
             )
-        )
+        else:
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f'Existing shuttle "{existing_shuttle.shuttle_id}" '
+                    'reused. Existing data preserved.'
+                )
+            )
 
         # 4. Validate demo passwords before modifying users
         users_with_passwords = []
