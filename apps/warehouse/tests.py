@@ -1,12 +1,14 @@
 from django.test import TestCase
-
-
+from django.core.management import call_command
 from rest_framework.test import APITestCase
 from rest_framework import status
+from unittest.mock import patch
+import os
 
 from apps.accounts.models import User
 from apps.warehouse.models import Location
 from apps.inventory.models import Pallet
+from apps.shuttle.models import Shuttle
 
 
 class WarehouseLocationTests(APITestCase):
@@ -90,3 +92,29 @@ class WarehouseLocationTests(APITestCase):
             location_b2["pallet"]["pallet_number"],
             "TEST-PALLET-101"
         )
+
+    def test_seed_demo_reuses_existing_shuttle_without_changing_it(self):
+        existing = Shuttle.objects.create(
+            shuttle_id="PRODUCTION-SHUTTLE",
+            status=Shuttle.Status.BUSY,
+            battery_level=73,
+            current_task="Preserve this task",
+            is_charging=True,
+        )
+
+        env = {
+            "EVAL_ADMIN_PASSWORD": "Admin@2026Secure!",
+            "EVAL_AUDITOR_PASSWORD": "Auditor@2026Secure!",
+            "EVAL_TECHNICIAN_PASSWORD": "Technician@2026Secure!",
+        }
+
+        with patch.dict(os.environ, env, clear=False):
+            call_command("seed_demo")
+
+        existing.refresh_from_db()
+        self.assertEqual(Shuttle.objects.count(), 1)
+        self.assertEqual(existing.shuttle_id, "PRODUCTION-SHUTTLE")
+        self.assertEqual(existing.status, Shuttle.Status.BUSY)
+        self.assertEqual(existing.battery_level, 73)
+        self.assertEqual(existing.current_task, "Preserve this task")
+        self.assertTrue(existing.is_charging)

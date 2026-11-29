@@ -114,13 +114,14 @@ class Command(BaseCommand):
         )
 
         # 3. Create default shuttle
-        Shuttle.objects.get_or_create(
-            shuttle_id='SHUTTLE-001',
-            defaults={
-                'status': Shuttle.Status.IDLE,
-                'battery_level': 100,
-            }
-        )
+        existing_shuttle = Shuttle.objects.first()
+
+        if existing_shuttle is None:
+            Shuttle.objects.create(
+                shuttle_id='SHUTTLE-001',
+                status=Shuttle.Status.IDLE,
+                battery_level=100,
+            )
 
         self.stdout.write(
             self.style.SUCCESS(
