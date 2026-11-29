@@ -2,7 +2,7 @@
 from rest_framework import serializers
 
 from apps.inventory.models import Pallet
-
+from apps.inventory.models import Pallet, InventoryTransaction
 
 class LoadPalletSerializer(serializers.Serializer):
 
@@ -100,4 +100,35 @@ class InventoryListSerializer(serializers.ModelSerializer):
             "location_code",
             "created_at",
             "updated_at",
+        ]
+
+class InventoryTransactionSerializer(serializers.ModelSerializer):
+
+    pallet_number = serializers.CharField(
+        source="pallet.pallet_number",
+        read_only=True
+    )
+
+    product_name = serializers.CharField(
+        source="pallet.product_name",
+        read_only=True
+    )
+
+    performed_by_username = serializers.CharField(
+        source="performed_by.username",
+        read_only=True
+    )
+
+    class Meta:
+        model = InventoryTransaction
+
+        fields = [
+            "id",
+            "pallet_number",
+            "product_name",
+            "transaction_type",
+            "source_location",
+            "destination_location",
+            "performed_by_username",
+            "created_at",
         ]

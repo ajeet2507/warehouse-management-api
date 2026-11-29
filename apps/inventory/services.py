@@ -1,7 +1,7 @@
 
 from django.db import transaction, IntegrityError
 
-from apps.inventory.models import Pallet
+from apps.inventory.models import Pallet, InventoryTransaction
 from apps.warehouse.models import Location
 
 
@@ -15,12 +15,11 @@ class InventoryService:
         barcode,
         product_name,
         quantity,
-        destination_code
+        destination_code,
+        performed_by
     ):
-        # 1. Normalize destination code
         destination_code = destination_code.strip().upper()
 
-        # 2. Fetch and lock destination location
         try:
             location = Location.objects.select_for_update().get(
                 code=destination_code
@@ -28,7 +27,6 @@ class InventoryService:
         except Location.DoesNotExist:
             raise ValueError("Destination location does not exist.")
 
-        # 3. Explicitly protect A1 and transfer locations
         if (
             location.code == "A1"
             or location.location_type != Location.LocationType.STORAGE
@@ -37,7 +35,6 @@ class InventoryService:
                 "Pallet cannot be loaded into transfer point A1."
             )
 
-        # 4. Check destination occupancy
         if Pallet.objects.filter(
             location=location,
             is_active=True
@@ -46,7 +43,6 @@ class InventoryService:
                 "Destination location is already occupied."
             )
 
-        # 5. Create pallet using nested transaction
         try:
             with transaction.atomic():
                 pallet = Pallet.objects.create(
@@ -64,13 +60,20 @@ class InventoryService:
                 "or location is occupied."
             )
 
+        InventoryTransaction.objects.create(
+            pallet=pallet,
+            transaction_type=InventoryTransaction.TransactionType.LOAD,
+            source_location=None,
+            destination_location=location.code,
+            performed_by=performed_by
+        )
+
         return pallet
 
     @staticmethod
     @transaction.atomic
-    def unload_pallet(*, pallet_number):
+    def unload_pallet(*, pallet_number, performed_by):
 
-        # 1. Fetch active pallet and lock its row
         try:
             pallet = Pallet.objects.select_for_update().get(
                 pallet_number=pallet_number,
@@ -79,21 +82,25 @@ class InventoryService:
         except Pallet.DoesNotExist:
             raise ValueError("Active pallet not found.")
 
-        # 2. Capture original location
         original_location = pallet.location.code
 
-        # 3. Return pallet to transfer point A1
-        # A1 is transient, so pallet is removed from active stock.
         pallet.location = None
         pallet.is_active = False
 
-        # 4. Persist unload operation
         pallet.save(
             update_fields=[
                 'location',
                 'is_active',
                 'updated_at'
             ]
+        )
+
+        InventoryTransaction.objects.create(
+            pallet=pallet,
+            transaction_type=InventoryTransaction.TransactionType.UNLOAD,
+            source_location=original_location,
+            destination_location='A1',
+            performed_by=performed_by
         )
 
         return {

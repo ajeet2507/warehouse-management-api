@@ -15,8 +15,17 @@ venv/
 
 # Django
 db.sqlite3
+db.sqlite3-journal
+db.sqlite3-shm
+db.sqlite3-wal
+*.sqlite3
 media/
 staticfiles/
+local_settings.py
+*.pid
+*.tmp
+celerybeat-schedule
+celerybeat.pid
 
 # IDE
 .vscode/

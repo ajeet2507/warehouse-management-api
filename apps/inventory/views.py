@@ -1,16 +1,25 @@
-from django.shortcuts import render
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 
-from apps.inventory.serializers import (LoadPalletSerializer,UnloadPalletSerializer,InventoryListSerializer,)
+from apps.inventory.serializers import (
+    LoadPalletSerializer,
+    UnloadPalletSerializer,
+    InventoryListSerializer,
+)
 from apps.inventory.services import InventoryService
 from common.permissions import IsAdminOrTechnician
 from apps.inventory.models import Pallet
+from apps.inventory.models import Pallet, InventoryTransaction
 
-
+from apps.inventory.serializers import (
+    LoadPalletSerializer,
+    UnloadPalletSerializer,
+    InventoryListSerializer,
+    InventoryTransactionSerializer,
+)
 
 class LoadPalletView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOrTechnician]
@@ -21,7 +30,8 @@ class LoadPalletView(APIView):
 
         try:
             pallet = InventoryService.load_pallet(
-                **serializer.validated_data
+                **serializer.validated_data,
+                performed_by=request.user
             )
 
             return Response({
@@ -42,6 +52,7 @@ class LoadPalletView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+
 class UnloadPalletView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOrTechnician]
 
@@ -51,7 +62,8 @@ class UnloadPalletView(APIView):
 
         try:
             result = InventoryService.unload_pallet(
-                **serializer.validated_data
+                **serializer.validated_data,
+                performed_by=request.user
             )
 
             pallet = result['pallet']
@@ -70,6 +82,7 @@ class UnloadPalletView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+
 class InventoryListView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -84,3 +97,23 @@ class InventoryListView(APIView):
         serializer = InventoryListSerializer(pallets, many=True)
 
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+class InventoryTransactionListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        transactions = (
+            InventoryTransaction.objects
+            .select_related('pallet', 'performed_by')
+            .order_by('-created_at')
+        )
+
+        serializer = InventoryTransactionSerializer(
+            transactions,
+            many=True
+        )
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )

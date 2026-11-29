@@ -6,7 +6,7 @@ from rest_framework import status
 
 from apps.accounts.models import User
 from apps.warehouse.models import Location
-from apps.inventory.models import Pallet
+from apps.inventory.models import Pallet, InventoryTransaction
 
 
 class InventoryTests(APITestCase):
@@ -66,6 +66,12 @@ class InventoryTests(APITestCase):
                 is_active=True
             ).exists()
         )
+        self.assertTrue(
+            InventoryTransaction.objects.filter(
+                pallet__pallet_number="PALLET-101",
+                transaction_type=InventoryTransaction.TransactionType.LOAD
+            ).exists()
+        )
 
     def test_auditor_cannot_load_pallet(self):
         self.client.force_authenticate(user=self.auditor)
@@ -104,6 +110,11 @@ class InventoryTests(APITestCase):
         self.assertEqual(
             response.status_code,
             status.HTTP_400_BAD_REQUEST
+        )
+        self.assertFalse(
+            InventoryTransaction.objects.filter(
+                transaction_type=InventoryTransaction.TransactionType.LOAD
+            ).exists()
         )
 
     def test_duplicate_pallet_number_rejected(self):
@@ -198,6 +209,12 @@ class InventoryTests(APITestCase):
         pallet = Pallet.objects.get(pallet_number="PALLET-101")
         self.assertFalse(pallet.is_active)
         self.assertIsNone(pallet.location)
+        self.assertTrue(
+            InventoryTransaction.objects.filter(
+                pallet=pallet,
+                transaction_type=InventoryTransaction.TransactionType.UNLOAD
+            ).exists()
+        )
 
     def test_already_unloaded_pallet_cannot_be_unloaded(self):
         self.client.force_authenticate(user=self.technician)
@@ -211,5 +228,10 @@ class InventoryTests(APITestCase):
         self.assertEqual(
             response.status_code,
             status.HTTP_400_BAD_REQUEST
+        )
+        self.assertFalse(
+            InventoryTransaction.objects.filter(
+                transaction_type=InventoryTransaction.TransactionType.UNLOAD
+            ).exists()
         )
 
