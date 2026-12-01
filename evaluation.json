@@ -1,0 +1,10 @@
+{
+  "env": {
+    "DJANGO_ALLOWED_HOSTS": "127.0.0.1,localhost"
+  },
+  "setup_commands": [
+    "python manage.py seed_demo",
+    "python manage.py seed_history"
+  ],
+  "ready_path": "/health/"
+}
